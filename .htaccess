@@ -1,0 +1,6 @@
+# Не отдавать служебные файлы через браузер
+<FilesMatch "^(config\.php|config\.example\.php|\.gitignore|README\.md)$">
+    Require all denied
+</FilesMatch>
+
+AddDefaultCharset UTF-8
