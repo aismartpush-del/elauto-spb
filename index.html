@@ -661,6 +661,33 @@ figure[style*="position: relative"]:hover img{transform:scale(1.04)}
 </div>
 
 <script>
+// Фото, которых пока нет на сервере, скрываем вместе с их блоками, чтобы не было пустых серых рамок.
+(function () {
+  function hideIfEmpty(grid) {
+    if (!grid) return;
+    // прячем контейнер, только если в нём одни фото и все они не загрузились
+    var items = Array.prototype.slice.call(grid.children);
+    var onlyPhotos = items.length > 0 && items.every(function (el) { return el.tagName === 'FIGURE' || el.tagName === 'IMG'; });
+    if (onlyPhotos && items.every(function (el) { return el.style.display === 'none'; })) {
+      grid.style.display = 'none';
+      var title = grid.previousElementSibling;
+      if (title && /^H[23]$/.test(title.tagName)) title.style.display = 'none';
+    }
+  }
+  function onFail(img) {
+    var videoLink = img.closest('a[href*="youtube"]');
+    if (videoLink) { img.style.display = 'none'; return; }
+    var fig = img.closest('figure');
+    var target = fig || img;
+    target.style.display = 'none';
+    hideIfEmpty(target.parentElement);
+  }
+  document.querySelectorAll('img').forEach(function (img) {
+    if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) onFail(img);
+    else img.addEventListener('error', function () { onFail(img); });
+  });
+})();
+
 // Формы заявки: данные уходят в send.php на хостинге, оттуда — письмом на почту компании.
 // На тестовой копии (GitHub Pages) заявки не отправляются.
 (function () {
