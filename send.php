@@ -20,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $configFile = __DIR__ . '/config.php';
 if (!is_file($configFile)) {
-    reply(false, 'Форма временно не настроена', 500);
+    reply(false, 'Онлайн-заявки временно не принимаются', 503);
 }
 $config = require $configFile;
 

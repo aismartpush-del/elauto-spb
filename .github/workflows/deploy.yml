@@ -42,6 +42,10 @@ jobs:
         env:
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
         run: |
+          if [ -z "$SMTP_PASS" ]; then
+            echo "Пароль почты не задан — форма будет предлагать позвонить."
+            exit 0
+          fi
           php -r '
             $to = array_values(array_filter(array_map("trim", explode(",", getenv("MAIL_TO") ?: "el-auto@yandex.ru"))));
             $cfg = [
