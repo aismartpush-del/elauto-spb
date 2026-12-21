@@ -1,19 +1,21 @@
 # Выгрузка сайта на хостинг nic.ru при каждом изменении в ветке main.
-# Работает, когда в Settings → Secrets and variables → Actions заданы секреты:
-#   FTP_SERVER   — адрес FTP, например ftp.ЛОГИН.nichost.ru
-#   FTP_USERNAME — FTP-пользователь, например ЛОГИН_ftp
-#   FTP_PASSWORD — пароль FTP-пользователя
-#   FTP_DIR      — папка сайта на хостинге, например elauto.spb.ru/docs/
-#   SMTP_USER    — ящик, с которого форма отправляет заявки, например zayavki@elauto.spb.ru
-#   SMTP_PASS    — пароль этого ящика
-#   MAIL_TO      — куда приходят заявки (через запятую), например el-auto@yandex.ru
-# Пока секретов нет, выгрузка просто пропускается.
+# Нужны два секрета в Settings → Secrets and variables → Actions:
+#   FTP_PASSWORD — пароль FTP-пользователя ela8133430_ftp (задаётся в панели хостинга, «FTP и SSH»)
+#   SMTP_PASS    — пароль ящика zayavki@elauto.spb.ru (задаётся в панели хостинга, «Почта»)
+# Пока FTP_PASSWORD не задан, выгрузка просто пропускается.
 name: Выгрузка на хостинг nic.ru
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+
+env:
+  FTP_SERVER: ftp.ela8133430.nichost.ru
+  FTP_USERNAME: ela8133430_ftp
+  FTP_DIR: elauto.spb.ru/docs/
+  SMTP_USER: zayavki@elauto.spb.ru
+  MAIL_TO: el-auto@yandex.ru
 
 jobs:
   deploy:
@@ -22,9 +24,9 @@ jobs:
       - name: Проверить, заданы ли доступы
         id: check
         env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
-          if [ -z "$FTP_SERVER" ]; then
+          if [ -z "$FTP_PASSWORD" ]; then
             echo "Секреты FTP не заданы — выгрузку пропускаем."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
@@ -38,9 +40,7 @@ jobs:
       - name: Создать config.php с настройками почты (из секретов)
         if: steps.check.outputs.ready == 'true'
         env:
-          SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
-          MAIL_TO: ${{ secrets.MAIL_TO }}
         run: |
           php -r '
             $to = array_values(array_filter(array_map("trim", explode(",", getenv("MAIL_TO") ?: "el-auto@yandex.ru"))));
@@ -61,10 +61,10 @@ jobs:
         if: steps.check.outputs.ready == 'true'
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
+          server: ${{ env.FTP_SERVER }}
+          username: ${{ env.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: ${{ secrets.FTP_DIR }}
+          server-dir: ${{ env.FTP_DIR }}
           exclude: |
             **/.git*
             **/.git*/**
