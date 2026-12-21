@@ -4,6 +4,9 @@
 #   FTP_USERNAME — FTP-пользователь, например ЛОГИН_ftp
 #   FTP_PASSWORD — пароль FTP-пользователя
 #   FTP_DIR      — папка сайта на хостинге, например elauto.spb.ru/docs/
+#   SMTP_USER    — ящик, с которого форма отправляет заявки, например zayavki@elauto.spb.ru
+#   SMTP_PASS    — пароль этого ящика
+#   MAIL_TO      — куда приходят заявки (через запятую), например el-auto@yandex.ru
 # Пока секретов нет, выгрузка просто пропускается.
 name: Выгрузка на хостинг nic.ru
 
@@ -31,6 +34,28 @@ jobs:
       - name: Получить файлы
         if: steps.check.outputs.ready == 'true'
         uses: actions/checkout@v4
+
+      - name: Создать config.php с настройками почты (из секретов)
+        if: steps.check.outputs.ready == 'true'
+        env:
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+        run: |
+          php -r '
+            $to = array_values(array_filter(array_map("trim", explode(",", getenv("MAIL_TO") ?: "el-auto@yandex.ru"))));
+            $cfg = [
+              "smtp_host" => "mail.nic.ru",
+              "smtp_port" => 465,
+              "smtp_secure" => "ssl",
+              "smtp_user" => getenv("SMTP_USER"),
+              "smtp_pass" => getenv("SMTP_PASS"),
+              "from" => getenv("SMTP_USER"),
+              "to" => $to,
+            ];
+            file_put_contents("config.php", "<?php\nreturn " . var_export($cfg, true) . ";\n");
+          '
+          php -l config.php
 
       - name: Выгрузить по FTP
         if: steps.check.outputs.ready == 'true'
