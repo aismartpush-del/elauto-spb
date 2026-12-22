@@ -1,0 +1,74 @@
+# Получение бесплатного сертификата Let's Encrypt для elauto.spb.ru.
+# Запускается изменением файла .github/ssl/request ("dry" — пробно, "issue" — по-настоящему).
+name: SSL-сертификат Let's Encrypt
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/ssl/request']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  FTP_SERVER: ftp.ela8133430.nichost.ru
+  FTP_USERNAME: ela8133430_ftp
+  FTP_DIR: elauto.spb.ru/docs/
+
+jobs:
+  cert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Доступ к FTP
+        env:
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          umask 077
+          printf 'machine %s login %s password %s\n' "$FTP_SERVER" "$FTP_USERNAME" "$FTP_PASSWORD" > "$HOME/.netrc"
+          chmod +x .github/ssl/*.sh
+
+      - name: Установить certbot
+        run: pip install --quiet certbot
+
+      - name: Получить сертификат
+        run: |
+          MODE="$(tr -d '[:space:]' < .github/ssl/request)"
+          EXTRA=""
+          if [ "$MODE" != "issue" ]; then EXTRA="--dry-run"; fi
+          mkdir -p "$RUNNER_TEMP/le/config" "$RUNNER_TEMP/le/work" "$RUNNER_TEMP/le/logs"
+          certbot certonly $EXTRA \
+            --config-dir "$RUNNER_TEMP/le/config" --work-dir "$RUNNER_TEMP/le/work" --logs-dir "$RUNNER_TEMP/le/logs" \
+            --non-interactive --agree-tos --register-unsafely-without-email \
+            --manual --preferred-challenges http \
+            --manual-auth-hook "$GITHUB_WORKSPACE/.github/ssl/auth-hook.sh" \
+            --manual-cleanup-hook "$GITHUB_WORKSPACE/.github/ssl/cleanup-hook.sh" \
+            --key-type rsa --rsa-key-size 2048 \
+            --cert-name elauto.spb.ru \
+            -d elauto.spb.ru -d www.elauto.spb.ru
+          echo "MODE=$MODE" >> "$GITHUB_ENV"
+
+      - name: Зашифровать и сохранить в ветку ssl-out
+        if: env.MODE == 'issue'
+        run: |
+          set -euo pipefail
+          LIVE="$RUNNER_TEMP/le/config/live/elauto.spb.ru"
+          OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT"
+          tar -C "$LIVE" -chf "$OUT/bundle.tar" cert.pem chain.pem fullchain.pem privkey.pem
+          openssl rand -out "$OUT/aes.key" 32
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in "$OUT/bundle.tar" -out "$OUT/bundle.tar.enc" -pass file:"$OUT/aes.key"
+          openssl pkeyutl -encrypt -pubin -inkey .github/ssl/claude_pub.pem \
+            -pkeyopt rsa_padding_mode:oaep -in "$OUT/aes.key" -out "$OUT/aes.key.enc"
+          openssl x509 -in "$LIVE/cert.pem" -noout -subject -enddate -ext subjectAltName > "$OUT/info.txt"
+          cat "$OUT/info.txt"
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git switch --orphan ssl-out
+          git rm -rq --cached . || true
+          rm -rf ./* ./.github ./.gitignore ./.htaccess ./.nojekyll 2>/dev/null || true
+          cp "$OUT/bundle.tar.enc" "$OUT/aes.key.enc" "$OUT/info.txt" .
+          git add bundle.tar.enc aes.key.enc info.txt
+          git commit -qm "Зашифрованный сертификат $(date -u +%F)"
+          git push -f origin ssl-out
