@@ -1,0 +1,4 @@
+subject=CN=elauto.spb.ru
+notAfter=Mar 22 12:27:05 2027 GMT
+X509v3 Subject Alternative Name: 
+    DNS:elauto.spb.ru, DNS:www.elauto.spb.ru
