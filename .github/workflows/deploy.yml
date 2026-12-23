@@ -15,7 +15,7 @@ env:
   FTP_USERNAME: ela8133430_ftp
   FTP_DIR: elauto.spb.ru/docs/
   SMTP_USER: zayavki@elauto.spb.ru
-  MAIL_TO: lala.smartpush@gmail.com   # тест; потом вернуть el-auto@yandex.ru
+  MAIL_TO: el-auto@yandex.ru
 
 jobs:
   deploy:
